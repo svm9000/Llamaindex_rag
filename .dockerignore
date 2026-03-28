@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+.env
+*.log
+
+# Git
+.git
+.gitignore
+
+# Build outputs
+dist/
+build/
+*.pyc
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDEs
+.vscode/
+.idea/
+
+# Docker
+Dockerfile*
+.dockerignore

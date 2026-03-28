@@ -1,0 +1,75 @@
+# ===============================================================
+# Stage 1: Builder
+# Installs heavy core dependencies (sentence-transformers + torch) once
+# ===============================================================
+FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim AS builder
+
+WORKDIR /app
+
+# Install basic build tools
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    curl \
+    ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+
+# Environment for deterministic builds + explicit uv cache
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_CACHE_DIR=/root/.cache/uv
+
+# Copy only dependency files + core requirements
+COPY pyproject.toml uv.lock requirements-core.txt ./
+
+# Install heavy core deps ONCE, without building the local package
+# This installs only pinned external deps from requirements-core.txt
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv pip install --system -r requirements-core.txt
+
+
+
+# ===============================================================
+# Stage 2: Base
+# Contains only runtime Python environment + core dependencies
+# ===============================================================
+FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim AS base
+
+WORKDIR /app
+
+# Copy installed Python packages from builder (torch + sentence-transformers included)
+COPY --from=builder /usr/local/lib/python3.13/site-packages /usr/local/lib/python3.13/site-packages
+COPY pyproject.toml /app/pyproject.toml
+
+
+# ===============================================================
+# Stage 3: Development
+# Adds dev tools + source code for local iteration
+# ===============================================================
+FROM base AS development
+
+# Prune any remaining cache
+RUN uv cache prune || true
+
+# Now copy full project (api/, data/, etc.) for local dev
+COPY . /app
+
+CMD ["bash"]
+
+
+
+# ===============================================================
+# Stage 4: Production
+# Stripped-down final image with only core deps + main script
+# ===============================================================
+FROM base AS production
+
+WORKDIR /app
+
+# Clean up Python caches to minimize image size
+RUN find /usr/local/lib/python3.13/site-packages -name '__pycache__' -exec rm -rf {} + \
+  && rm -rf /root/.cache 2>/dev/null || true
+
+# Only copy what you need in production (e.g., main.py + configs)
+COPY . /app
+
+CMD ["python", "main.py"]

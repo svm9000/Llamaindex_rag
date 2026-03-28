@@ -1,0 +1,18 @@
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# existing rules
+research_papers/
+qdrant_storage
+models/
+.venv
+ollama/*
+!ollama/Modelfile
+!ollama/run_ollama.sh
+build/
+qdrant_data/
+ollama_data/
+local_rag_llamaindex.egg-info/

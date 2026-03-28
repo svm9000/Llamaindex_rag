@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=69.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "local-rag-llamaindex"
+version = "0.1.0"
+description = "Local llamaindex RAG api to assist researchers quickly navigate research papers"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "hf-xet>=1.3.2,<2",
+    "structlog>=25.5.0,<26",
+    "python-dotenv>=1.1.0,<2",
+    "pyyaml>=6.0.2,<7",
+    "huggingface-hub>=0.23.0,<1",  # ← Fixes the 'inference' warning
+]
+
+[project.optional-dependencies]
+# Heavy core: sentence-transformers + torch (downloaded ONCE in base image)
+core = [
+    "sentence-transformers>=5.2.3,<6",          # ← pulls torch (4GB)
+    "llama-index>=0.14.15,<0.15",
+    "llama-index-embeddings-huggingface>=0.6.1,<0.7",
+    "llama-index-llms-ollama>=0.9.1,<1",
+    "llama-index-vector-stores-qdrant>=0.9.1,<1",
+    "qdrant-client>=1.17.0,<2",
+]
+
+data_ingest = [
+    "arxiv>=2.2.0,<3",
+]
+
+api = [
+    "fastapi[standard]>=0.115.12,<1",
+    "pydantic>=2.12.5,<3",
+    "ollama>=0.6.1,<1",
+]
+
+dev = [
+    "fastapi[standard]>=0.115.12,<1",
+    "pydantic>=2.12.5,<3",
+    "arxiv>=2.2.0,<3",
+    "ollama>=0.6.1,<1",
+    "pytest>=8.0,<9",
+    "ruff>=0.7.0,<1",
+    "black>=25.0,<26",
+]
+
+[tool.setuptools]
+packages = ["api", "data"]

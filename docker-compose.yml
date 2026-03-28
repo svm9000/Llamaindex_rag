@@ -1,0 +1,97 @@
+# Base image for the application
+# This image is used to build the other services
+# and contains the common dependencies
+services:
+  # --- SHARED FOUNDATION ---
+  base:
+    build:
+      context: .
+      dockerfile: Dockerfile.base
+      target: base   # uses the minimal base stage, not development
+    image: rag-base-image
+
+  # --- BACKEND API ---
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    image: llamaindex_rag-api
+    ports:
+      - "8000:80"
+    depends_on:
+      ollama:
+        condition: service_started
+      qdrant:
+        condition: service_started
+      #  condition: service_completed_successfully
+    env_file: .env
+    restart: unless-stopped
+    networks:
+      - rag-network
+    volumes:
+      - ./api:/app/api   # Hot‑reload: edit on host, updates in container
+
+  # --- INGESTION TOOL ---
+  # Run via: docker compose run --rm data_ingestion
+  data_ingestion:
+    build:
+      context: .
+      dockerfile: data/Dockerfile
+      args:
+        EMBEDDING_MODEL: ${EMBEDDING_MODEL}  
+    profiles: ["data-ingest"]
+    depends_on:
+      - ollama
+      - qdrant
+      - base
+    env_file: .env
+    networks:
+      - rag-network
+    volumes:
+      - ./input_files:/app/input_files     # Bind mount for your PDF/data source
+      - ./data/data.py:/app/data.py       # Bind mount for the script (no rebuilds needed)
+
+  # --- VECTOR DATABASE (DEV BIND MOUNT) ---
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - "6333:6333"
+    volumes:
+      # Bind Mount: mapped to a local folder in your project directory
+      # This allows you to manually clear the index by deleting the folder
+      - ./qdrant_data:/qdrant/storage:z 
+    networks:
+      - rag-network
+
+  # --- LLM ENGINE (CPU-ONLY MODE) ---
+  ollama:
+    image: ollama/ollama:latest
+    pull_policy: always
+    container_name: ollama
+    volumes:
+      - ./ollama:/model_files
+      - ./ollama_data:/root/.ollama # Persists your models locally
+    # tty: true
+    entrypoint: ["/bin/sh", "./model_files/run_ollama.sh"]
+    env_file: .env                 
+    restart: always
+    ports:
+      - "11434:11434"
+    networks:
+      - rag-network
+
+    # GPU ENABLED (optional, un-comment when you want GPU)
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+networks:
+  rag-network:
+    driver: bridge
+
+# Note: 'qdrant_storage' removed from top-level volumes
+# because we are using a direct path (./qdrant_data) instead.
