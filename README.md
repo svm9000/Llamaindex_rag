@@ -252,3 +252,5 @@ By default, Ollama runs on ```http://localhost:11434```
 ```bash
 uv run fastapi api/main.py dev
 ```
+### Requent/Response using Thunder client
+![Response](images/thunderclient-response.png)
